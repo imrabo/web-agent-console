@@ -1,9 +1,10 @@
-import {apiClient} from "@/lib/api/client";
-export interface Device{device_id:string;name:string;platform:string;app_version?:string;last_seen_at:string;created_at:string}
-export const deviceService={
- list:()=>apiClient.get<Device[]>("/devices"),
- get:(id:string)=>apiClient.get<Device>(`/devices/${encodeURIComponent(id)}`),
- register:(data:{device_id:string;name:string;platform:string;app_version?:string;push_token?:string;metadata?:Record<string,unknown>})=>apiClient.post<Device>("/devices",data),
- update:(id:string,data:Partial<Pick<Device,"name"|"app_version">>)=>apiClient.patch<Device>(`/devices/${encodeURIComponent(id)}`,data),
- revoke:(id:string)=>apiClient.delete<void>(`/devices/${encodeURIComponent(id)}`),
+import { apiClient } from "@/lib/api/client";
+import type { CreateDeviceInput, Device, UpdateDeviceInput } from "../types/device.types";
+const BASE = "/devices";
+export const deviceService = {
+  list: () => apiClient.get<Device[]>(BASE),
+  get: (id: string) => apiClient.get<Device>(`${BASE}/${encodeURIComponent(id)}`),
+  register: (data: CreateDeviceInput) => apiClient.post<Device>(BASE, data),
+  update: (id: string, data: UpdateDeviceInput) => apiClient.patch<Device>(`${BASE}/${encodeURIComponent(id)}`, data),
+  revoke: (id: string) => apiClient.delete<void>(`${BASE}/${encodeURIComponent(id)}`),
 };

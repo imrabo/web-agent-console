@@ -1,0 +1,10 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { messagesService } from "../services/messagesService";
+import type { CreateMessageInput, UpdateMessageInput } from "../types/message.types";
+const key = ["messages"] as const;
+export const useMessages = () => useQuery({ queryKey: key, queryFn: messagesService.list });
+export const useConversationMessages = (conversationId: number) => useQuery({ queryKey: [...key, "conversation", conversationId], queryFn: () => messagesService.listForConversation(conversationId), enabled: Number.isSafeInteger(conversationId) && conversationId > 0 });
+export const useCreateMessage = () => { const client = useQueryClient(); return useMutation({ mutationFn: (data: CreateMessageInput) => messagesService.create(data), onSuccess: (_, variables) => { client.invalidateQueries({ queryKey: key }); client.invalidateQueries({ queryKey: [...key, "conversation", variables.conversation_id] }); client.invalidateQueries({ queryKey: ["conversations"] }); }, onError: (error: Error) => toast.error(error.message) }); };
+export const useUpdateMessage = () => { const client = useQueryClient(); return useMutation({ mutationFn: ({ id, data }: { id: number; data: UpdateMessageInput }) => messagesService.update(id, data), onSuccess: () => { client.invalidateQueries({ queryKey: key }); }, onError: (error: Error) => toast.error(error.message) }); };
+export const useDeleteMessage = () => { const client = useQueryClient(); return useMutation({ mutationFn: (id: number) => messagesService.remove(id), onSuccess: () => { client.invalidateQueries({ queryKey: key }); }, onError: (error: Error) => toast.error(error.message) }); };

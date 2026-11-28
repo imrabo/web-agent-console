@@ -1,2 +1,10 @@
+export * from "./types/conversation.types";
+export * from "./types/message.types";
+export * from "./schemas/conversation.schema";
+export * from "./schemas/message.schema";
 export * from "./services/conversationsService";
 export * from "./services/messagesService";
+export * from "./hooks/useConversations";
+export * from "./hooks/useMessages";
+export { default as ConversationsPage } from "./pages/ConversationsPage";
+export { default as ConversationDetailPage } from "./pages/ConversationDetailPage";
