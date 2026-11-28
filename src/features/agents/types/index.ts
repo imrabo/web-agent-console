@@ -4,6 +4,7 @@ export interface Agent {
   description: string;
   organizerName: string;
   organizerId: string;
+  workspaceId?: number;
   category: string;
   date: string;
   time: string;
