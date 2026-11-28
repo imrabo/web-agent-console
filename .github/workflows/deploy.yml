@@ -50,7 +50,7 @@ jobs:
 
       - name: Validate production API URL secret
         env:
-          VITE_API_BASE_URL: \${{ secrets.VITE_API_BASE_URL }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
         run: |
           if [ -z "$VITE_API_BASE_URL" ]; then
             echo "::error::Set VITE_API_BASE_URL in the production GitHub Environment secrets."
@@ -60,7 +60,7 @@ jobs:
       - name: Build production workspace
         working-directory: production-source
         env:
-          VITE_API_BASE_URL: \${{ secrets.VITE_API_BASE_URL }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
           VITE_BASE_PATH: /workspace/
         run: pnpm build
 
@@ -102,7 +102,7 @@ jobs:
 
       - name: Validate staging API URL secret
         env:
-          VITE_API_BASE_URL: \${{ secrets.VITE_API_BASE_URL }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
         run: |
           if [ -z "$VITE_API_BASE_URL" ]; then
             echo "::error::Set VITE_API_BASE_URL in the staging GitHub Environment secrets."
@@ -112,7 +112,7 @@ jobs:
       - name: Build staging workspace
         working-directory: staging-source
         env:
-          VITE_API_BASE_URL: \${{ secrets.VITE_API_BASE_URL }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
           VITE_BASE_PATH: /workspace/staging/
         run: pnpm build
 
@@ -131,7 +131,7 @@ jobs:
       - build-staging
     environment:
       name: github-pages
-      url: \${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
