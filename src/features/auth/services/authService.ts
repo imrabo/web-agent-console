@@ -23,7 +23,7 @@ const mapUser = (user: BackendUser): UserType => ({
 
 async function login(data: LoginRequest): Promise<AuthResponse> {
   const tokens = await apiClient.post<TokenResponse>("/auth-user/login", {
-    email: data.email, password: data.password,
+    email: data.email.trim(), password: data.password,
   });
   setAccessToken(tokens.access_token);
   try {
@@ -38,23 +38,25 @@ async function login(data: LoginRequest): Promise<AuthResponse> {
 export const authService = {
   async register(data: RegistrationRequest): Promise<MessageResponse> {
     return apiClient.post<MessageResponse>("/auth-user/register", {
-      name: data.fullName, email: data.email, password: data.password,
-      phone_number: data.mobileNo || null,
+      name: data.fullName.trim(),
+      email: data.email.trim(),
+      password: data.password,
+      phone_number: data.mobileNo.trim() || null,
     });
   },
   login,
   async verifyEmail(email: string, otp: string) {
-    return apiClient.post<MessageResponse>("/auth-user/verify-email", { email, otp });
+    return apiClient.post<MessageResponse>("/auth-user/verify-email", { email: email.trim(), otp });
   },
   async resendVerification(email: string) {
-    return apiClient.post<MessageResponse>("/auth-user/resend-verification", { email });
+    return apiClient.post<MessageResponse>("/auth-user/resend-verification", { email: email.trim() });
   },
   async forgotPassword(email: string) {
-    return apiClient.post<MessageResponse>("/auth-user/forgot-password", { email });
+    return apiClient.post<MessageResponse>("/auth-user/forgot-password", { email: email.trim() });
   },
   async resetPassword(email: string, otp: string, newPassword: string) {
     return apiClient.post<MessageResponse>("/auth-user/reset-password", {
-      email, otp, new_password: newPassword,
+      email: email.trim(), otp, new_password: newPassword,
     });
   },
   async initialize() {
