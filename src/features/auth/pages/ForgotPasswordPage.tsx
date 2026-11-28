@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { authService } from "@/features/auth/services/authService";
 
 export default function ForgotPasswordPage() {
+  const navigate = useNavigate();
   const [email, setEmail] = React.useState("");
   const [otp, setOtp] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -15,8 +16,8 @@ export default function ForgotPasswordPage() {
   const [codeSent, setCodeSent] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
-  async function requestCode(event: React.FormEvent) {
-    event.preventDefault(); setBusy(true);
+  async function requestCode(event?: React.SyntheticEvent) {
+    event?.preventDefault(); setBusy(true);
     try { await authService.forgotPassword(email); setCodeSent(true); toast.success("If an account exists, a reset code has been sent."); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not request password reset"); }
     finally { setBusy(false); }
@@ -26,8 +27,11 @@ export default function ForgotPasswordPage() {
     event.preventDefault();
     if (password !== confirmPassword) { toast.error("Passwords do not match"); return; }
     setBusy(true);
-    try { await authService.resetPassword(email, otp, password); toast.success("Password reset. You can now sign in."); window.location.assign("./login"); }
-    catch (error) { toast.error(error instanceof Error ? error.message : "Password reset failed"); }
+    try {
+      await authService.resetPassword(email, otp, password);
+      toast.success("Password reset. You can now sign in.");
+      navigate("/login", { replace: true });
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Password reset failed"); }
     finally { setBusy(false); }
   }
 

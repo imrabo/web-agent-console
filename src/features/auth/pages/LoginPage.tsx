@@ -47,8 +47,10 @@ export default function LoginPage() {
     event.preventDefault(); setBusy(true);
     try {
       await authService.verifyEmail(verificationEmail, otp);
-      await login(verificationEmail, registerPassword || password);
-      toast.success("Email verified"); navigate("/chat", { replace: true });
+      setEmail(verificationEmail);
+      setVerificationPending(false);
+      setOtp("");
+      toast.success("Email verified. Sign in to continue.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Verification failed"); }
     finally { setBusy(false); }
   }
@@ -75,7 +77,7 @@ export default function LoginPage() {
               <Input id="verification-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
               <Button disabled={busy || otp.length !== 6}>{busy ? "Verifying…" : "Verify email"}</Button>
               <Button type="button" variant="outline" disabled={busy} onClick={handleResend}>Resend code</Button>
-              <Button type="button" variant="ghost" onClick={() => setVerificationPending(false)}>Back</Button>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => setVerificationPending(false)}>Back</Button>
             </form>
           ) : (
             <Tabs defaultValue={searchParams.get("mode") === "register" ? "register" : "login"}>
