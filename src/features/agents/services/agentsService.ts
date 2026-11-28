@@ -28,6 +28,7 @@ const mapAgent = (agent: BackendAgent): Agent => ({
   description: agent.description,
   organizerName: "",
   organizerId: String(agent.created_by),
+  workspaceId: agent.workspace_id,
   category: "AI agent",
   date: "",
   time: "",
