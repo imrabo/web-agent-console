@@ -21,7 +21,7 @@ export default function PricingPage() {
 
   async function choosePlan(planId: string) {
     if (planId === "free") { navigate("/chat"); return }
-    if (planId === "enterprise") { window.location.href = "https://imrabo.github.io/website/contact/"; return }
+    if (planId === "enterprise") { window.location.assign("https://imrabo.github.io/website/contact/"); return }
     if (!isAuthenticated) { navigate("/login"); toast.info("Sign in before starting a subscription"); return }
     setCheckoutPlan(planId)
     try {

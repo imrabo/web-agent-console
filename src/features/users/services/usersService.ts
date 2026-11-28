@@ -49,7 +49,16 @@ export const usersService = {
   deleteUser(id: string) {
     return apiClient.delete<void>(`/users/${encodeURIComponent(id)}`);
   },
-  updateUserStatus() {
+  async updateUserStatus(
+    id: string,
+    status: UserType["status"],
+    adminDetails: { adminId: string; adminName: string; reason?: string },
+  ): Promise<UserType> {
+    // Keep the frontend mutation contract typed while refusing to call an
+    // endpoint that is not present in the backend OpenAPI specification.
+    void id;
+    void status;
+    void adminDetails;
     throw new Error("User suspension/status updates are not exposed by the current backend OpenAPI contract.");
   },
   updateUserPreferences() {

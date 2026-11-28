@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCreateSubAgent, useUpdateSubAgent } from "../hooks/useSubAgents";
 import type { SubAgent } from "../types/subAgent.types";
@@ -14,7 +14,6 @@ export function SubAgentForm({ initial, workspaceId, userId }: { initial?: SubAg
   const [model, setModel] = useState(initial?.model ?? "gpt-4o-mini");
   const [temperature, setTemperature] = useState(initial?.temperature ?? 0.3);
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
-  useEffect(() => { if (!slug && name) setSlug(name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")); }, [name, slug]);
   const busy = create.isPending || update.isPending;
   async function submit(event: FormEvent) {
     event.preventDefault();
