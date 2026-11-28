@@ -1,21 +1,23 @@
-# React + TypeScript + Vite + shadcn/ui
+# ImRabo Workspace
 
-This is a template for a new Vite project with React, TypeScript, and shadcn/ui.
+## Local development
 
-## Adding components
+Copy the tracked .env.example file to .env.local and set VITE_API_BASE_URL to the backend origin, without the /api/v1 suffix. Then run pnpm install and pnpm dev.
 
-To add components to your app, run the following command:
+Only VITE_API_BASE_URL configures the backend API endpoint. Local .env* files are ignored by Git; .env.example is the tracked template.
 
-```bash
-npx shadcn@latest add button
-```
+## Deployments
 
-This will place the ui components in the `src/components` directory.
+The main branch is production and the staging branch is the testing environment. Both builds are assembled into one GitHub Pages artifact so a staging update cannot replace production.
 
-## Using components
+- Production: https://imrabo.github.io/workspace/
+- Staging: https://imrabo.github.io/workspace/staging/
 
-To use the components in your app, import them as follows:
+Configure these GitHub Actions Environment secrets:
 
-```tsx
-import { Button } from "@/components/ui/button"
-```
+| GitHub Environment | Secret name |
+| --- | --- |
+| production | VITE_API_BASE_URL |
+| staging | VITE_API_BASE_URL |
+
+Set each secret to the corresponding backend API origin, without the /api/v1 suffix. The deployment workflow checks that both secrets are present before publishing either version.
