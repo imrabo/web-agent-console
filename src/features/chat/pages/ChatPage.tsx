@@ -1,6 +1,9 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react"
 import { Link } from "react-router-dom"
 import { useAuth } from "@/features/auth/hooks/useAuth"
+import agentsService from "@/features/agents/services/agentsService"
+import { conversationsService } from "@/features/conversations/services/conversationsService"
+import { messagesService } from "@/features/conversations/services/messagesService"
 import { ArrowUp, Bot, Check, ChevronDown, Code2, ExternalLink, KeyRound, MessageSquare, ShieldCheck, Sparkles, Users } from "lucide-react"
 
 type Provider = "openai" | "anthropic" | "google" | "compatible"
@@ -118,6 +121,7 @@ export default function ChatPage() {
   const [showSettings, setShowSettings] = useState(true)
   const [prompt, setPrompt] = useState("")
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [conversationId, setConversationId] = useState<number | null>(null)
   const [notice, setNotice] = useState("")
   const [isSending, setIsSending] = useState(false)
 
@@ -147,6 +151,52 @@ export default function ChatPage() {
     setPrompt("")
     setNotice("")
     setIsSending(true)
+
+    let persistence: { conversationId: number; workspaceId: number } | null = null
+    if (isAuthenticated && user?.id) {
+      try {
+        const ownerId = Number(user.id)
+        if (!Number.isSafeInteger(ownerId) || ownerId <= 0) throw new Error("The signed-in user ID is not a valid backend ID.")
+        let activeConversationId = conversationId
+        let workspaceId: number
+        if (activeConversationId === null) {
+          const agents = await agentsService.fetchAgents()
+          const agent = agents.find((item) => item.status === "Active")
+          if (!agent) throw new Error("No enabled backend agent is available for conversation storage.")
+          workspaceId = Number(localStorage.getItem("imrabo.activeWorkspaceId") || "")
+          if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) workspaceId = Number((agent as unknown as { workspaceId?: number }).workspaceId)
+          if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) throw new Error("Set an active workspace ID before using cloud chat history.")
+          const created = await conversationsService.create({
+            workspace_id: workspaceId,
+            agent_id: Number(agent.id),
+            title: text.slice(0, 255) || "New Chat",
+            created_by: ownerId,
+          })
+          activeConversationId = created.id
+          setConversationId(created.id)
+        } else {
+          const agents = await agentsService.fetchAgents()
+          const agent = agents.find((item) => item.status === "Active")
+          workspaceId = Number(localStorage.getItem("imrabo.activeWorkspaceId") || "")
+          if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) workspaceId = Number((agent as unknown as { workspaceId?: number } | undefined)?.workspaceId)
+          if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) throw new Error("Set an active workspace ID before using cloud chat history.")
+        }
+        if (activeConversationId !== null) {
+          await messagesService.create({
+            conversation_id: activeConversationId,
+            workspace_id: workspaceId,
+            role: "user",
+            content: text,
+            status: "completed",
+            metadata: { source: "workspace-byok" },
+          })
+          persistence = { conversationId: activeConversationId, workspaceId }
+        }
+      } catch (error) {
+        setNotice(error instanceof Error ? `Cloud history is unavailable: ${error.message} Your BYOK chat will continue in this browser session.` : "Cloud history is unavailable. Your BYOK chat will continue in this browser session.")
+      }
+    }
+
     try {
       const answer = await requestCompletion({
         provider,
@@ -156,6 +206,20 @@ export default function ChatPage() {
         messages: nextMessages,
       })
       setMessages([...nextMessages, { role: "assistant", content: answer }])
+      if (persistence) {
+        try {
+          await messagesService.create({
+            conversation_id: persistence.conversationId,
+            workspace_id: persistence.workspaceId,
+            role: "assistant",
+            content: answer,
+            status: "completed",
+            metadata: { source: "workspace-byok", provider, model },
+          })
+        } catch (error) {
+          setNotice(error instanceof Error ? `Reply received, but cloud history could not save it: ${error.message}` : "Reply received, but cloud history could not save it.")
+        }
+      }
     } catch (error) {
       setMessages(messages)
       setPrompt(text)
