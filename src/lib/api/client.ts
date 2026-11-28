@@ -6,7 +6,7 @@ export function getAccessToken(){return accessToken}
 export class ApiError extends Error{constructor(message:string,public statusCode=500,public code="API_ERROR",public details?:Record<string,unknown>){super(message);this.name="ApiError"}}
 export class ApiClient{
  private baseUrl:string;private timeout=30000;
- constructor(baseUrl:string=import.meta.env.VITE_PUBLIC_API_URL||import.meta.env.VITE_API_BASE_URL||""){this.baseUrl=baseUrl.replace(/\/$/,"").replace(/\/api\/v1$/,"")}
+ constructor(baseUrl:string=import.meta.env.VITE_API_BASE_URL||""){this.baseUrl=baseUrl.replace(/\/$/,"").replace(/\/api\/v1$/,"")}
  private url(endpoint:string,params?:QueryParams){const path=endpoint.startsWith("/api/v1/")?endpoint:`/api/v1${endpoint.startsWith("/")?endpoint:`/${endpoint}`}`;const url=new URL(`${this.baseUrl}${path}`,window.location.origin);Object.entries(params??{}).forEach(([k,v])=>{if(v!==undefined&&v!==null&&v!=="")url.searchParams.set(k,v instanceof Date?v.toISOString():String(v))});return url.toString()}
  private async refresh():Promise<string|null>{if(refreshing)return refreshing;refreshing=(async()=>{try{const r=await fetch(this.url("/auth-user/refresh"),{method:"POST",credentials:"include"});if(!r.ok){accessToken=null;return null}const d=await r.json() as {access_token?:string};accessToken=d.access_token??null;return accessToken}catch{accessToken=null;return null}finally{refreshing=null}})();return refreshing}
  async refreshSession(){return this.refresh()}
