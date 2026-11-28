@@ -6,10 +6,19 @@ export interface ApiResponse<T = unknown> {
 export type QueryParams = Record<string, string | number | boolean | Date | null | undefined>;
 export interface ApiRequestOptions { signal?: AbortSignal; headers?: Record<string, string>; }
 
-let accessToken: string | null = null;
+const ACCESS_TOKEN_KEY = "access_token";
+let accessToken: string | null = typeof window !== "undefined"
+  ? window.sessionStorage.getItem(ACCESS_TOKEN_KEY)
+  : null;
 let refreshing: Promise<string | null> | null = null;
 
-export function setAccessToken(token: string | null) { accessToken = token; }
+export function setAccessToken(token: string | null) {
+  accessToken = token;
+  if (typeof window !== "undefined") {
+    if (token) window.sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+    else window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+  }
+}
 export function getAccessToken() { return accessToken; }
 
 export class ApiError extends Error {
@@ -25,9 +34,8 @@ export class ApiClient {
 
   constructor(baseUrl: string = import.meta.env.VITE_API_BASE_URL ?? "") {
     const configured = baseUrl.trim().replace(/\/$/, "").replace(/\/api\/v1$/, "");
-    if (!configured) {
-      this.baseUrl = "";
-    } else {
+    if (!configured) this.baseUrl = "";
+    else {
       try {
         const parsed = new URL(configured);
         if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Unsupported protocol");
@@ -39,9 +47,7 @@ export class ApiClient {
   }
 
   private url(endpoint: string, params?: QueryParams): string {
-    if (!this.baseUrl) {
-      throw new ApiError("API base URL is not configured. Set VITE_API_BASE_URL before making API requests.", 0, "API_BASE_URL_MISSING");
-    }
+    if (!this.baseUrl) throw new ApiError("API base URL is not configured. Set VITE_API_BASE_URL before making API requests.", 0, "API_BASE_URL_MISSING");
     const normalized = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
     const path = normalized.startsWith("/api/") ? normalized : `/api/v1${normalized}`;
     const [pathname, existingQuery] = path.split("?", 2);
@@ -59,21 +65,17 @@ export class ApiClient {
     refreshing = (async () => {
       try {
         const response = await fetch(`${this.baseUrl}/api/v1/auth-user/refresh`, {
-          method: "POST",
-          credentials: "include",
-          headers: { Accept: "application/json" },
+          method: "POST", credentials: "include", headers: { Accept: "application/json" },
           signal: AbortSignal.timeout(this.timeout),
         });
-        if (!response.ok) { accessToken = null; return null; }
+        if (!response.ok) { setAccessToken(null); return null; }
         const body = await response.json() as { access_token?: string };
-        accessToken = body.access_token ?? null;
+        setAccessToken(body.access_token ?? null);
         return accessToken;
       } catch {
-        accessToken = null;
+        setAccessToken(null);
         return null;
-      } finally {
-        refreshing = null;
-      }
+      } finally { refreshing = null; }
     })();
     return refreshing;
   }
@@ -93,16 +95,19 @@ export class ApiClient {
       if (data !== undefined && method !== "GET") headers["Content-Type"] = "application/json";
       if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
       return fetch(url, {
-        method,
-        credentials: "include",
-        headers,
+        method, credentials: "include", headers,
         signal: options.signal ?? AbortSignal.timeout(this.timeout),
         ...(data !== undefined && method !== "GET" ? { body: JSON.stringify(data) } : {}),
       });
     };
 
     let response = await execute();
-    const authCall = endpoint.includes("/auth-user/login") || endpoint.includes("/auth-user/register") || endpoint.includes("/auth-user/refresh");
+    const publicAuthEndpoints = [
+      "/auth-user/login", "/auth-user/register", "/auth-user/refresh",
+      "/auth-user/verify-email", "/auth-user/resend-verification",
+      "/auth-user/forgot-password", "/auth-user/reset-password",
+    ];
+    const authCall = publicAuthEndpoints.some(path => endpoint.includes(path));
     if (response.status === 401 && !authCall) {
       const token = await this.refresh();
       if (token) response = await execute();

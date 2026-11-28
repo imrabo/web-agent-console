@@ -11,25 +11,19 @@ type BackendUser = {
   updated_at?: string;
 };
 type TokenResponse = { access_token: string; token_type: string };
+type MessageResponse = { message: string; email?: string; requires_email_verification?: boolean };
 
 const mapUser = (user: BackendUser): UserType => ({
-  id: String(user.id),
-  fullName: user.name,
-  email: user.email,
-  mobileNo: user.phone_number ?? "",
-  membershipType: "FREE" as UserType["membershipType"],
-  isActive: true,
-  isExpert: false,
-  status: "ACTIVE" as UserType["status"],
-  gender: "OTHER" as UserType["gender"],
-  dateOfBirth: new Date(0),
+  id: String(user.id), fullName: user.name, email: user.email,
+  mobileNo: user.phone_number ?? "", membershipType: "FREE" as UserType["membershipType"],
+  isActive: true, isExpert: false, status: "ACTIVE" as UserType["status"],
+  gender: "OTHER" as UserType["gender"], dateOfBirth: new Date(0),
   createdAt: new Date(user.created_at),
 });
 
 async function login(data: LoginRequest): Promise<AuthResponse> {
   const tokens = await apiClient.post<TokenResponse>("/auth-user/login", {
-    email: data.email,
-    password: data.password,
+    email: data.email, password: data.password,
   });
   setAccessToken(tokens.access_token);
   try {
@@ -42,15 +36,27 @@ async function login(data: LoginRequest): Promise<AuthResponse> {
 }
 
 export const authService = {
-  async register(data: RegistrationRequest) {
-    return apiClient.post<BackendUser>("/auth-user/register", {
-      name: data.fullName,
-      email: data.email,
-      password: data.password,
+  async register(data: RegistrationRequest): Promise<MessageResponse> {
+    return apiClient.post<MessageResponse>("/auth-user/register", {
+      name: data.fullName, email: data.email, password: data.password,
       phone_number: data.mobileNo || null,
     });
   },
   login,
+  async verifyEmail(email: string, otp: string) {
+    return apiClient.post<MessageResponse>("/auth-user/verify-email", { email, otp });
+  },
+  async resendVerification(email: string) {
+    return apiClient.post<MessageResponse>("/auth-user/resend-verification", { email });
+  },
+  async forgotPassword(email: string) {
+    return apiClient.post<MessageResponse>("/auth-user/forgot-password", { email });
+  },
+  async resetPassword(email: string, otp: string, newPassword: string) {
+    return apiClient.post<MessageResponse>("/auth-user/reset-password", {
+      email, otp, new_password: newPassword,
+    });
+  },
   async initialize() {
     const token = await apiClient.refreshSession();
     if (!token) return null;
