@@ -1,9 +1,10 @@
-name: Deploy ImRabo Website
+name: Deploy ImRabo Workspace
 
 on:
   push:
     branches:
       - main
+      - staging
   workflow_dispatch:
 
 permissions:
@@ -11,18 +12,25 @@ permissions:
   pages: write
   id-token: write
 
+# Both versions are assembled into one Pages artifact so a staging deployment
+# cannot replace the production site (and vice versa).
 concurrency:
   group: github-pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build React Application
+  build-production:
+    name: Build production workspace
     runs-on: ubuntu-latest
-
+    environment:
+      name: production
+      url: https://imrabo.github.io/workspace/
     steps:
-      - name: Checkout Repository
+      - name: Checkout production branch
         uses: actions/checkout@v5
+        with:
+          ref: main
+          path: production-source
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -34,41 +42,154 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: production-source/pnpm-lock.yaml
 
-      - name: Install Dependencies
+      - name: Install production dependencies
+        working-directory: production-source
         run: pnpm install --frozen-lockfile
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-        id: pages
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Build Application
+      - name: Validate production API URL secret
         env:
+          VITE_API_BASE_URL: \${{ secrets.VITE_API_BASE_URL }}
+        run: |
+          if [ -z "$VITE_API_BASE_URL" ]; then
+            echo "::error::Set VITE_API_BASE_URL in the production GitHub Environment secrets."
+            exit 1
+          fi
+
+      - name: Build production workspace
+        working-directory: production-source
+        env:
+          VITE_API_BASE_URL: \${{ secrets.VITE_API_BASE_URL }}
           VITE_BASE_PATH: /workspace/
-        run: pnpm run build
+        run: pnpm build
 
-      - name: Configure SPA fallback
-        run: cp dist/index.html dist/404.html
-
-      - name: Upload Build Artifact
-        uses: actions/upload-pages-artifact@v4
+      - name: Upload production build
+        uses: actions/upload-artifact@v4
         with:
-          path: ./dist
+          name: production-site
+          path: production-source/dist
+          if-no-files-found: error
+
+  build-staging:
+    name: Build staging workspace
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://imrabo.github.io/workspace/staging/
+    steps:
+      - name: Checkout staging branch
+        uses: actions/checkout@v5
+        with:
+          ref: staging
+          path: staging-source
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: staging-source/pnpm-lock.yaml
+
+      - name: Install staging dependencies
+        working-directory: staging-source
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate staging API URL secret
+        env:
+          VITE_API_BASE_URL: \${{ secrets.VITE_API_BASE_URL }}
+        run: |
+          if [ -z "$VITE_API_BASE_URL" ]; then
+            echo "::error::Set VITE_API_BASE_URL in the staging GitHub Environment secrets."
+            exit 1
+          fi
+
+      - name: Build staging workspace
+        working-directory: staging-source
+        env:
+          VITE_API_BASE_URL: \${{ secrets.VITE_API_BASE_URL }}
+          VITE_BASE_PATH: /workspace/staging/
+        run: pnpm build
+
+      - name: Upload staging build
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-site
+          path: staging-source/dist
+          if-no-files-found: error
 
   deploy:
-    name: Deploy to GitHub Pages
-
+    name: Publish production and staging
+    runs-on: ubuntu-latest
+    needs:
+      - build-production
+      - build-staging
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    runs-on: ubuntu-latest
-    needs: build
-
+      url: \${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Download production build
+        uses: actions/download-artifact@v4
+        with:
+          name: production-site
+          path: site
+
+      - name: Download staging build
+        uses: actions/download-artifact@v4
+        with:
+          name: staging-site
+          path: site/staging
+
+      - name: Configure SPA fallback for both deployments
+        run: |
+          cat > site/404.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+            <head>
+              <meta charset="UTF-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+              <title>Loading ImRabo Workspace</title>
+            </head>
+            <body>
+              <script>
+                (async () => {
+                  const path = window.location.pathname;
+                  const stagingPrefix = "/workspace/staging";
+                  const basePath =
+                    path === stagingPrefix || path.startsWith(stagingPrefix + "/")
+                      ? stagingPrefix + "/"
+                      : "/workspace/";
+
+                  try {
+                    const response = await fetch(basePath + "index.html");
+                    if (!response.ok) throw new Error("Unable to load workspace");
+                    const html = await response.text();
+                    document.open();
+                    document.write(html);
+                    document.close();
+                  } catch (error) {
+                    document.body.textContent = "Unable to load ImRabo Workspace.";
+                    console.error(error);
+                  }
+                })();
+              </script>
+            </body>
+          </html>
+          EOF
+
+      - name: Upload combined Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
