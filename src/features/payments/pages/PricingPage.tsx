@@ -25,7 +25,7 @@ export default function PricingPage() {
     if (!isAuthenticated) { navigate("/login"); toast.info("Sign in before starting a subscription"); return }
     setCheckoutPlan(planId)
     try {
-      if (!(window as Window & { Razorpay?: unknown }).Razorpay) {
+      if (!window.Razorpay) {
         await new Promise<void>((resolve, reject) => {
           const script = document.createElement("script")
           script.src = "https://checkout.razorpay.com/v1/checkout.js"
@@ -35,7 +35,7 @@ export default function PricingPage() {
         })
       }
       const order = await paymentService.createOrder({ planId })
-      const RazorpayCtor = (window as Window & { Razorpay?: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay
+      const RazorpayCtor = window.Razorpay
       if (!RazorpayCtor) throw new Error("Razorpay checkout is unavailable")
       const checkout = new RazorpayCtor({
         key: order.keyId, amount: order.order.amount, currency: order.order.currency,
