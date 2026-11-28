@@ -164,7 +164,7 @@ export default function ChatPage() {
           const agent = agents.find((item) => item.status === "Active")
           if (!agent) throw new Error("No enabled backend agent is available for conversation storage.")
           workspaceId = Number(localStorage.getItem("imrabo.activeWorkspaceId") || "")
-          if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) workspaceId = Number((agent as unknown as { workspaceId?: number }).workspaceId)
+          if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) workspaceId = Number(agent.workspaceId)
           if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) throw new Error("Set an active workspace ID before using cloud chat history.")
           const created = await conversationsService.create({
             workspace_id: workspaceId,
@@ -173,12 +173,13 @@ export default function ChatPage() {
             created_by: ownerId,
           })
           activeConversationId = created.id
+          localStorage.setItem("imrabo.activeWorkspaceId", String(workspaceId))
           setConversationId(created.id)
         } else {
           const agents = await agentsService.fetchAgents()
           const agent = agents.find((item) => item.status === "Active")
           workspaceId = Number(localStorage.getItem("imrabo.activeWorkspaceId") || "")
-          if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) workspaceId = Number((agent as unknown as { workspaceId?: number } | undefined)?.workspaceId)
+          if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) workspaceId = Number(agent?.workspaceId)
           if (!Number.isSafeInteger(workspaceId) || workspaceId <= 0) throw new Error("Set an active workspace ID before using cloud chat history.")
         }
         if (activeConversationId !== null) {
