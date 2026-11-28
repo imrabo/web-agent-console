@@ -1,0 +1,10 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { deviceService } from "../services/deviceService";
+import type { CreateDeviceInput, UpdateDeviceInput } from "../types/device.types";
+const key = ["devices"] as const;
+export const useDevices = () => useQuery({ queryKey: key, queryFn: deviceService.list });
+export const useDevice = (id: string) => useQuery({ queryKey: [...key, id], queryFn: () => deviceService.get(id), enabled: Boolean(id) });
+export const useRegisterDevice = () => { const client = useQueryClient(); return useMutation({ mutationFn: (data: CreateDeviceInput) => deviceService.register(data), onSuccess: () => { client.invalidateQueries({ queryKey: key }); toast.success("Device registered"); }, onError: (error: Error) => toast.error(error.message) }); };
+export const useUpdateDevice = () => { const client = useQueryClient(); return useMutation({ mutationFn: ({ id, data }: { id: string; data: UpdateDeviceInput }) => deviceService.update(id, data), onSuccess: (_, variables) => { client.invalidateQueries({ queryKey: key }); client.invalidateQueries({ queryKey: [...key, variables.id] }); toast.success("Device updated"); }, onError: (error: Error) => toast.error(error.message) }); };
+export const useRevokeDevice = () => { const client = useQueryClient(); return useMutation({ mutationFn: (id: string) => deviceService.revoke(id), onSuccess: () => { client.invalidateQueries({ queryKey: key }); toast.success("Device revoked"); }, onError: (error: Error) => toast.error(error.message) }); };
