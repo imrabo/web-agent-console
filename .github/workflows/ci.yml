@@ -47,5 +47,5 @@ jobs:
 
       - name: Build
         env:
-          VITE_BASE_PATH: ${{ github.ref_name == 'staging' && '/workspace/staging/' || '/workspace/' }}
+          VITE_BASE_PATH: /
         run: pnpm build
